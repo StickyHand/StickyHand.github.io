@@ -1,0 +1,335 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Team Randomizer</title>
+<style>
+body {
+    font-family: Arial;
+    background: #f1f3f6;
+    margin: 0;
+    padding: 25px;
+    color: #222;
+}
+.container {
+    max-width: 950px;
+    margin: auto;
+}
+h1 { text-align: center; }
+.panel {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 8px #0001;
+}
+input, button, select {
+    padding: 10px;
+    font-size: 15px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+button {
+    cursor: pointer;
+    background: #2869cf;
+    color: white;
+    border: none;
+}
+button:hover { background: #174da0; }
+.delete {
+    background: #d94a4a;
+}
+.delete:hover { background: #a92e2e; }
+.team {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 15px;
+    margin-top: 12px;
+}
+.team h3 {
+    margin-top: 0;
+    display: flex;
+    justify-content: space-between;
+}
+.player {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px;
+    background: #f4f5f7;
+    margin: 5px 0;
+    border-radius: 5px;
+}
+.player select {
+    padding: 5px;
+}
+#results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+.result {
+    background: #f4f7ff;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #2869cf;
+}
+.result b {
+    display: block;
+    margin-bottom: 7px;
+}
+.result span {
+    color: #2869cf;
+    font-weight: bold;
+}
+.actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h1>Team Randomizer</h1>
+
+<div class="panel">
+    <h2>Add Player</h2>
+    <div class="actions">
+        <input id="playerName" placeholder="Player name">
+        <select id="playerTeam"></select>
+        <button onclick="addPlayer()">Add Player</button>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Create Team</h2>
+    <div class="actions">
+        <input id="teamName" placeholder="Team name">
+        <button onclick="addTeam()">Create Team</button>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Teams and Players</h2>
+    <div id="teams"></div>
+</div>
+
+<div class="panel">
+    <h2>Random Assignments</h2>
+    <button onclick="randomize()" style="width:100%;padding:15px;font-size:18px">
+        RANDOMIZE
+    </button>
+    <div id="results" style="margin-top:18px"></div>
+</div>
+
+</div>
+
+<script>
+var teams = [
+    {name:"Team 1", players:[]},
+    {name:"Team 2", players:[]}
+];
+
+var assignments = [];
+
+function addTeam() {
+    var name = document.getElementById("teamName").value.trim();
+    if (!name) {
+        alert("Invalid name");
+        return;
+    }
+    for (var i = 0; i < teams.length; i ++) {
+        if (teams[i].name === name) {
+            alert("Team already exists");
+            return;
+        }
+    }
+    teams.push({name:name, players:[]});
+    document.getElementById("teamName").value = "";
+    update();
+}
+
+function deleteTeam(index) {
+    if (teams.length <= 2) {
+        alert("You must have at least two teams.");
+        return;
+    }
+
+    if (teams[index].players.length > 0) {
+        if (!confirm("Delete this team and move its players to the first remaining team?")) return;
+
+        var target = teams[index === 0 ? 1 : 0];
+
+        for (var i = 0; i < teams[index].players.length; i++) {
+            target.players.push(teams[index].players[i]);
+        }
+    }
+
+    teams.splice(index, 1);
+    assignments = [];
+    update();
+}
+
+function addPlayer() {
+    var name = document.getElementById("playerName").value.trim();
+    var team = document.getElementById("playerTeam").value;
+
+    if (!name || team === "") return;
+
+    teams[Number(team)].players.push(name);
+    document.getElementById("playerName").value = "";
+    assignments = [];
+    update();
+}
+
+function removePlayer(t, p) {
+    teams[t].players.splice(p, 1);
+    assignments = [];
+    update();
+}
+
+function movePlayer(t, p, newTeam) {
+    var player = teams[t].players[p];
+    teams[t].players.splice(p, 1);
+    teams[Number(newTeam)].players.push(player);
+    assignments = [];
+    update();
+}
+
+function update() {
+    var teamSelect = document.getElementById("playerTeam");
+    var teamHTML = "";
+
+    teamSelect.innerHTML = "";
+
+    for (var i = 0; i < teams.length; i++) {
+        teamSelect.innerHTML +=
+            '<option value="' + i + '">' + escapeHTML(teams[i].name) + '</option>';
+
+        teamHTML += '<div class="team"><h3>' +
+            escapeHTML(teams[i].name) +
+            '<button class="delete" onclick="deleteTeam(' + i + ')">Delete Team</button></h3>';
+
+        for (var p = 0; p < teams[i].players.length; p++) {
+            teamHTML += '<div class="player">' +
+                '<span>' + escapeHTML(teams[i].players[p]) + '</span>' +
+                '<div class="actions">' +
+                '<select onchange="movePlayer(' + i + ',' + p + ',this.value)">';
+
+            for (var j = 0; j < teams.length; j++) {
+                teamHTML += '<option value="' + j + '"' +
+                    (j === i ? ' selected' : '') + '>' +
+                    escapeHTML(teams[j].name) + '</option>';
+            }
+
+            teamHTML += '</select>' +
+                '<button class="delete" onclick="removePlayer(' + i + ',' + p + ')">X</button>' +
+                '</div></div>';
+        }
+
+        teamHTML += '</div>';
+    }
+
+    document.getElementById("teams").innerHTML = teamHTML;
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, function(c) {
+        return {
+            "&":"&amp;",
+            "<":"&lt;",
+            ">":"&gt;",
+            '"':"&quot;",
+            "'":"&#39;"
+        }[c];
+    });
+}
+
+function randomize() {
+    var players = [];
+
+    for (var i = 0; i < teams.length; i++) {
+        for (var j = 0; j < teams[i].players.length; j++) {
+            players.push({
+                name: teams[i].players[j],
+                team: i
+            });
+        }
+    }
+
+    if (players.length < 2) {
+        alert("You need at least two players.");
+        return;
+    }
+
+    // Every player must receive someone from another team.
+    // Each person can only be assigned once.
+
+    var shuffled = players.slice();
+    var attempts = 0;
+    var valid = false;
+
+    while (!valid && attempts < 10000) {
+        shuffle(shuffled);
+        valid = true;
+
+        for (var i = 0; i < players.length; i++) {
+            if (players[i].team === shuffled[i].team) {
+                valid = false;
+                break;
+            }
+        }
+
+        attempts++;
+    }
+
+    if (!valid) {
+        alert("Impossible arrangement! There must be enough players on different teams.");
+        return;
+    }
+
+    assignments = [];
+
+    for (var i = 0; i < players.length; i++) {
+        assignments.push({
+            from: players[i],
+            to: shuffled[i]
+        });
+    }
+
+    showResults();
+}
+
+function shuffle(array) {
+    for (var i = array.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var temp = array[i];
+        array[i] = array[j];
+        array[j] = temp;
+    }
+}
+
+function showResults() {
+    var html = "";
+
+    for (var i = 0; i < assignments.length; i++) {
+        html += '<div class="result">' +
+            '<b>' + escapeHTML(assignments[i].from.name) +
+            ' (' + escapeHTML(teams[assignments[i].from.team].name) + ')</b>' +
+            ' is assigned to:<br><span>' +
+            escapeHTML(assignments[i].to.name) +
+            ' (' + escapeHTML(teams[assignments[i].to.team].name) + ')</span>' +
+            '</div>';
+    }
+
+    document.getElementById("results").innerHTML = html;
+}
+
+update();
+</script>
+</body>
+</html>
